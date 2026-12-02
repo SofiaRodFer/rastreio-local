@@ -2,6 +2,7 @@ import logging
 import re
 import time
 from itertools import groupby
+from unicodedata import combining, normalize
 
 from .services import ServiceError, format_date
 
@@ -15,20 +16,20 @@ CODE_PATTERN = re.compile(r"[A-Z0-9-]{5,50}", re.ASCII)
 COMMANDS = {
     "acompanhar": "Cadastrar um código de rastreio",
     "lista": "Ver suas encomendas",
-    "status": "Ver o histórico de um código",
-    "checar": "Consultar um código agora",
-    "pausar": "Pausar avisos de um código",
-    "retomar": "Retomar avisos de um código",
+    "status": "Ver o histórico por nome ou código",
+    "checar": "Consultar agora por nome ou código",
+    "pausar": "Pausar avisos de uma encomenda",
+    "retomar": "Retomar avisos de uma encomenda",
     "ajuda": "Ver como usar o bot",
 }
 HELP = """📦 Rastreio Local
 
 Envie o código de rastreio sozinho ou use /acompanhar CÓDIGO Nome opcional.
-/lista — ver suas encomendas
-/status CÓDIGO — ver as últimas movimentações
-/checar CÓDIGO — consultar os dados disponíveis agora
-/pausar CÓDIGO — pausar as consultas e avisos
-/retomar CÓDIGO — voltar a acompanhar
+/lista — ver suas encomendas e os últimos locais informados
+/status NOME ou CÓDIGO — ver as últimas movimentações
+/checar NOME ou CÓDIGO — consultar os dados disponíveis agora
+/pausar NOME ou CÓDIGO — pausar as consultas e avisos
+/retomar NOME ou CÓDIGO — voltar a acompanhar
 
 O Mac consulta o Ship24 a cada hora enquanto estiver acordado."""
 STATUSES = {
@@ -41,6 +42,11 @@ STATUSES = {
     "exception": "Ocorrência no transporte",
     "delivered": "Entregue",
 }
+
+
+def normalize_name(name):
+    decomposed = normalize("NFD", name.casefold())
+    return " ".join("".join(character for character in decomposed if not combining(character)).split())
 
 
 def display_name(package):
@@ -148,10 +154,18 @@ class Bot:
         if not packages:
             self.say("Sua lista está vazia. Envie um código de rastreio para começar.")
             return
-        entries = ((None, f"{display_name(package)}\n{display_status(package)}")
-                   for package in packages)
+        entries = ((None, self.list_entry(package)) for package in packages)
         for text, _ in message_batches("📦 Suas encomendas", entries):
             self.say(text)
+
+    def list_entry(self, package):
+        lines = [display_name(package), display_status(package)]
+        latest = self.store.latest_location(package["code"])
+        if latest:
+            location = " ".join(latest["location"].split())[:240]
+            date = format_date(latest["occurred"])[:80]
+            lines.append(f"📍 {location}" + (f" · {date}" if date else ""))
+        return "\n".join(lines)
 
     def show_status(self, package):
         lines = [f"📦 {display_name(package)}", display_status(package)]
@@ -165,19 +179,19 @@ class Bot:
         self.say("\n\n".join(lines)[:MESSAGE_LIMIT])
 
     def handle(self, text):
-        parts = text.strip().split(maxsplit=2)
+        parts = text.strip().split(maxsplit=1)
         if not parts:
             return
-        if parts[0].startswith("/"):
-            command = parts[0][1:].split("@", 1)[0].lower()
-            code = parts[1].upper() if len(parts) > 1 else ""
-            label = " ".join(parts[2].split())[:70] if len(parts) > 2 else ""
-        elif (len(parts) == 1 and CODE_PATTERN.fullmatch(parts[0].upper())
-              and any(character.isdigit() for character in parts[0])):
-            command, code, label = "acompanhar", parts[0].upper(), ""
-        else:
-            self.say(HELP)
+        if not parts[0].startswith("/"):
+            code = parts[0].upper()
+            if len(parts) == 1 and CODE_PATTERN.fullmatch(code) and any(c.isdigit() for c in code):
+                self.register(code, "")
+            else:
+                self.say(HELP)
             return
+
+        command = parts[0][1:].split("@", 1)[0].lower()
+        query = parts[1] if len(parts) > 1 else ""
 
         if command in ("start", "ajuda"):
             self.say(HELP)
@@ -188,17 +202,30 @@ class Bot:
         if command not in COMMANDS:
             self.say(HELP)
             return
-        if not CODE_PATTERN.fullmatch(code):
-            self.say(f"Use /{command} CÓDIGO, com o número de rastreio da transportadora.")
-            return
         if command == "acompanhar":
-            self.register(code, label)
+            registration = query.split(maxsplit=1)
+            if not registration or not CODE_PATTERN.fullmatch(registration[0].upper()):
+                self.say("Use /acompanhar CÓDIGO Nome opcional para cadastrar a encomenda.")
+                return
+            label = " ".join(registration[1].split())[:70] if len(registration) > 1 else ""
+            self.register(registration[0].upper(), label)
             return
 
-        package = self.store.package(code)
-        if not package:
-            self.say(f"{code} ainda não está na sua lista. Use /acompanhar {code}.")
+        if not query:
+            self.say(f"Use /{command} com o nome cadastrado ou o código de rastreio.")
             return
+        package = self.store.package(query.upper())
+        if not package:
+            name = normalize_name(query)
+            matches = [item for item in self.store.packages() if name and normalize_name(item["label"]) == name]
+            if len(matches) != 1:
+                if matches:
+                    self.say("Encontrei mais de uma encomenda com esse nome. Use o código que aparece em /lista.")
+                else:
+                    self.say("Encomenda não encontrada. Confira o nome cadastrado ou o código em /lista.")
+                return
+            package = matches[0]
+        code = package["code"]
         if command == "status":
             self.show_status(package)
             return

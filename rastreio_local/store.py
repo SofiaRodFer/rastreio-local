@@ -108,6 +108,13 @@ class Store:
             "SELECT * FROM events WHERE code = ? ORDER BY occurred DESC, id DESC LIMIT ?", (code, limit)
         ).fetchall()
 
+    def latest_location(self, code):
+        return self.db.execute("""
+            SELECT location, occurred FROM events
+            WHERE code = ? AND location != ''
+            ORDER BY occurred DESC, id DESC LIMIT 1
+        """, (code,)).fetchone()
+
     def pending(self):
         return self.db.execute("""
             SELECT events.*, packages.label

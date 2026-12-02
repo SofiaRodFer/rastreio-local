@@ -101,6 +101,24 @@ def pair_chat(telegram, username):
     raise RuntimeError("O pareamento expirou. Execute ./rastreio instalar para tentar novamente.")
 
 
+def build_archive(directory):
+    source = directory / "source"
+    shutil.copytree(
+        Path(__file__).parent, source / "rastreio_local",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    archive = directory / "rastreio.pyz"
+    zipapp.create_archive(source, archive, main="rastreio_local.cli:main")
+    return archive
+
+
+def set_menu(telegram, chat_id):
+    telegram.call("setMyCommands", {
+        "commands": [{"command": name, "description": text} for name, text in COMMANDS.items()],
+        "scope": {"type": "chat", "chat_id": chat_id},
+    })
+
+
 def install():
     old_config = read_config() if CONFIG.is_file() else None
     if old_config:
@@ -136,13 +154,7 @@ def install():
     }
 
     with tempfile.TemporaryDirectory(dir=DATA_DIR) as temp:
-        source = Path(temp) / "source"
-        shutil.copytree(
-            Path(__file__).parent, source / "rastreio_local",
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
-        archive = Path(temp) / "rastreio.pyz"
-        zipapp.create_archive(source, archive, main="rastreio_local.cli:main")
+        archive = build_archive(Path(temp))
         stop_agent()
         archive.replace(ARCHIVE)
         atomic_write(CONFIG, json.dumps(asdict(config)).encode())
@@ -150,14 +162,27 @@ def install():
     start_agent()
 
     try:
-        telegram.call("setMyCommands", {
-            "commands": [{"command": name, "description": text} for name, text in COMMANDS.items()],
-            "scope": {"type": "chat", "chat_id": chat_id},
-        })
+        set_menu(telegram, chat_id)
         telegram.send(chat_id, "✅ Rastreio Local ativado. Envie um código de rastreio para começar.")
     except ServiceError as exc:
         print(f"Serviço iniciado. O Telegram não confirmou a mensagem de ativação ({exc}).")
     print(f"Rastreio Local está configurado para iniciar no login. Bot @{bot['username']}.")
+
+
+def update():
+    if not (CONFIG.is_file() and PLIST.is_file()):
+        raise RuntimeError("Execute ./rastreio instalar para configurar o serviço.")
+    config = read_config()
+    with tempfile.TemporaryDirectory(dir=DATA_DIR) as temp:
+        build_archive(Path(temp)).replace(ARCHIVE)
+    if service_info().returncode == 0:
+        check_launchctl(launchctl("kickstart", "-k", f"{domain()}/{LABEL}"))
+    try:
+        set_menu(Telegram(config.telegram_token), config.chat_id)
+    except ServiceError as exc:
+        print(f"O Telegram não confirmou a atualização do menu ({exc}).")
+    print("Rastreio Local atualizado.")
+    show_agent_status()
 
 
 def execute():
@@ -196,12 +221,14 @@ def show_agent_status():
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="./rastreio", description="Rastreie encomendas no Mac e receba avisos no Telegram.")
-    parser.add_argument("ação", choices=["instalar", "iniciar", "parar", "status", "executar"])
+    parser.add_argument("ação", choices=["instalar", "atualizar", "iniciar", "parar", "status", "executar"])
     args = vars(parser.parse_args())
     action = args["ação"]
     try:
         if action == "instalar":
             install()
+        elif action == "atualizar":
+            update()
         elif action == "iniciar":
             start_agent()
             show_agent_status()

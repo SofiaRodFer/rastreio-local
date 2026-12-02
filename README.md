@@ -23,12 +23,14 @@ Requer macOS com Python 3.10 ou posterior. Usa a biblioteca padrão do Python e 
 | --- | --- |
 | Enviar só o código | Cadastra a encomenda. |
 | `/acompanhar CÓDIGO Nome opcional` | Cadastra a encomenda com um nome. |
-| `/lista` | Mostra os códigos e o status de cada encomenda. |
-| `/status CÓDIGO` | Mostra as últimas movimentações salvas. |
-| `/checar CÓDIGO` | Busca os dados disponíveis no Ship24 naquele momento. |
-| `/pausar CÓDIGO` | Suspende consultas e avisos para essa encomenda. |
-| `/retomar CÓDIGO` | Volta a consultar e avisa sobre as movimentações encontradas desde a pausa. |
+| `/lista` | Mostra o status e o último local informado de cada encomenda. |
+| `/status NOME` ou `/status CÓDIGO` | Mostra as últimas movimentações salvas. |
+| `/checar NOME` ou `/checar CÓDIGO` | Busca os dados disponíveis no Ship24 naquele momento. |
+| `/pausar NOME` ou `/pausar CÓDIGO` | Suspende consultas e avisos para essa encomenda. |
+| `/retomar NOME` ou `/retomar CÓDIGO` | Volta a consultar e avisa sobre as movimentações encontradas desde a pausa. |
 | `/ajuda` | Mostra os comandos. |
+
+Use o nome completo que você cadastrou, como em `/checar Livro de Exemplo`. Se houver mais de uma encomenda com o mesmo nome, use o código. O local exibido vem do registro de rastreio da transportadora.
 
 Se já houver histórico na primeira consulta, o bot avisa sobre a movimentação mais recente. Nas consultas seguintes, ele avisa sobre os novos eventos encontrados. Quando o envio consta como entregue, o acompanhamento termina e o histórico fica disponível em `/status`.
 
@@ -44,6 +46,7 @@ Se já houver histórico na primeira consulta, o bot avisa sobre a movimentaçã
 - `./rastreio status` mostra o estado do serviço e onde encontrar o registro de atividade.
 - `./rastreio parar` encerra o processo até você iniciar manualmente ou fazer login de novo.
 - `./rastreio iniciar` carrega novamente o serviço.
-- `./rastreio instalar` atualiza o código instalado ou permite trocar as chaves. Pressione Enter para conservar cada chave que quiser manter. Use uma chave da mesma conta Ship24 para continuar consultando os envios já cadastrados.
+- `./rastreio atualizar` aplica a versão atual do projeto ao serviço instalado.
+- `./rastreio instalar` permite configurar ou trocar as chaves. Pressione Enter para conservar cada chave que quiser manter. Use uma chave da mesma conta Ship24 para continuar consultando os envios já cadastrados.
 
 Para rodar os testes locais, use `python3 -m unittest discover -s tests -v`.

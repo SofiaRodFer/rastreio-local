@@ -42,6 +42,27 @@ class TrackingTests(unittest.TestCase):
         self.ship24.register.assert_called_once_with(CODE)
         self.assertEqual(self.store.package(CODE)["label"], "Presente de aniversário")
 
+    def test_check_accepts_a_multiword_name_already_saved_in_sqlite(self):
+        self.store.add(CODE, "Livro da Lía", "tracker-id")
+        self.ship24.snapshot.return_value = TrackingSnapshot("info_received", (POSTED,))
+        self.bot.handle("/checar livro  DA lia")
+        self.ship24.snapshot.assert_called_once_with("tracker-id")
+        self.assertIn("Livro da Lía", self.messages()[0])
+        self.assertIn("São Paulo", self.messages()[0])
+
+    def test_duplicate_name_asks_for_the_tracking_code(self):
+        self.store.add(CODE, "Livro de Exemplo", "tracker-id")
+        self.store.add("BR987654321XX", "Livro de Exemplo", "other-id")
+        self.bot.handle("/checar Livro de Exemplo")
+        self.assertIn("mais de uma encomenda", self.messages()[0])
+        self.ship24.snapshot.assert_not_called()
+
+    def test_list_shows_the_most_recent_event_with_a_location(self):
+        self.store.add(CODE, "Livro de Exemplo", "tracker-id")
+        self.check("in_transit", POSTED, MOVING)
+        self.bot.handle("/lista")
+        self.assertIn("📍 São Paulo · 01/11/2026 às 12:00", self.messages()[0])
+
     def test_initial_history_sends_only_latest_then_reports_new_event(self):
         self.store.add(CODE, "", "tracker-id")
         self.check("in_transit", POSTED, MOVING)
