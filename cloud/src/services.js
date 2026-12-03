@@ -1,6 +1,6 @@
 export class ServiceError extends Error {
-  constructor(service, status, code, retryAfter = 0) {
-    super(`${service} (${code || (status ? `HTTP ${status}` : "conexão indisponível")})`);
+  constructor(service, status, code, retryAfter = 0, cause) {
+    super(`${service} (${code || (status ? `HTTP ${status}` : "conexão indisponível")})`, { cause });
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
@@ -10,11 +10,12 @@ export class ServiceError extends Error {
 async function request(service, url, options = {}) {
   let response;
   try {
+    // Workers supports manual redirects without a compatibility flag.
     response = await fetch(url, {
-      ...options, redirect: "error", signal: AbortSignal.timeout(12_000),
+      ...options, redirect: "manual", signal: AbortSignal.timeout(12_000),
     });
-  } catch {
-    throw new ServiceError(service);
+  } catch (cause) {
+    throw new ServiceError(service, undefined, undefined, 0, cause);
   }
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {

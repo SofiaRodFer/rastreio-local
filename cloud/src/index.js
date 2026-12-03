@@ -77,7 +77,10 @@ export default {
         await processUpdate(message.body, bot, store);
         message.ack();
       } catch (error) {
-        console.error("Falha ao processar evento", error.name, error.status ?? "");
+        const detail = [error.message || error.name, error.cause?.message].filter(Boolean).join(" | ")
+          .replace(/bot[0-9]+:[A-Za-z0-9_-]+|apik_[A-Za-z0-9_-]+/g, "[oculto]")
+          .slice(0, 180);
+        console.error("Falha ao processar evento", message.body?.kind, detail, error.cause?.name ?? "");
         const delaySeconds = Math.min(3600, Math.max(error.retryAfter || 0, 5 * 2 ** message.attempts));
         message.retry({ delaySeconds });
       }
