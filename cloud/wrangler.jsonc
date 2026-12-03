@@ -1,0 +1,33 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "rastreio-local",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-03",
+	"workers_dev": true,
+	"preview_urls": false,
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "rastreio-local",
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "INBOX",
+				"queue": "rastreio-local-eventos"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "rastreio-local-eventos",
+				"max_batch_size": 1,
+				"max_batch_timeout": 0,
+				"max_concurrency": 1,
+				"max_retries": 8,
+				"dead_letter_queue": "rastreio-local-falhas"
+			}
+		]
+	}
+}

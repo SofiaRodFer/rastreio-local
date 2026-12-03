@@ -50,3 +50,7 @@ Se já houver histórico na primeira consulta, o bot avisa sobre a movimentaçã
 - `./rastreio instalar` permite configurar ou trocar as chaves. Pressione Enter para conservar cada chave que quiser manter. Use uma chave da mesma conta Ship24 para continuar consultando os envios já cadastrados.
 
 Para rodar os testes locais, use `python3 -m unittest discover -s tests -v`.
+
+## Versão hospedada
+
+A versão em [`cloud/`](cloud/) usa Cloudflare Workers, D1 e Queues. Ela recebe webhooks do Telegram e do Ship24 e preserva os comandos e o acompanhamento por nome. O comando `/checar` continua disponível para uma consulta manual ao Ship24. [Publicação e migração](cloud/README.md)
